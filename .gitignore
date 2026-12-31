@@ -1,15 +1,9 @@
+﻿# Python virtual environment
+.venv/
 
+# Python cache files
 __pycache__/
 *.py[cod]
-
-# Virtual environment
-.venv/
-venv/
-
-# Dataset files
-data/
-*.csv
-*.xlsx
 
 # Jupyter temporary files
 .ipynb_checkpoints/
@@ -18,3 +12,9 @@ data/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak
+# Raw datasets (kept locally)
+data/raw/
