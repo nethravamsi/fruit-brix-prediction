@@ -1,0 +1,611 @@
+
+\documentclass{article}
+
+\usepackage[preprint]{neurips_2026}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{url}
+
+\title{Predicting Fruit Brix from Multispectral Readings}
+
+\author{
+  Nethra K\\
+  DA26C011\\
+  IIT Madras $\times$ University of Birmingham\\
+  Joint MSc in Data Science and AI\\
+  December 2026
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This project investigates the prediction of fruit Brix values
+(total soluble solids) from multispectral readings. The main
+experiments use guava and mango samples represented by 18 spectral
+channels. Spectral measurements were corrected using white-reference
+readings, and model evaluation used physical-fruit-grouped
+cross-validation to prevent subsamples from the same fruit from
+appearing in both training and validation folds.
+
+Several approaches were compared, including a variety-only
+baseline, a fruit-balanced baseline, spectral-only Partial Least
+Squares (PLS) regression, and a combined model using spectral
+features and variety information. The combined model achieved
+RMSE values of 1.573 for guava and 2.518 for mango. A separate
+exploratory experiment was also conducted on an apple dataset.
+Because confirmed physical-fruit identifiers were unavailable
+for the apple data, its evaluation used proxy groups and is
+interpreted with caution. The results demonstrate the potential
+of multispectral readings for Brix prediction while highlighting
+the need for further validation on independently identified fruits.
+\end{abstract}
+
+\section{Introduction}
+
+Brix is commonly used as an indicator of total soluble solids
+(TSS) in fruit juice. Although it is often associated with sugar
+content, it also reflects other dissolved substances. Predicting
+Brix from multispectral measurements may provide a useful
+non-destructive approach to fruit-quality assessment.
+
+The objective of this project is to investigate whether
+multispectral readings can be used to predict measured Brix
+values in fruit samples. The primary dataset contains guava and
+mango subsamples, with multiple subsamples potentially belonging
+to the same physical fruit.
+
+A key consideration is that subsamples from one physical fruit
+are not independent observations. Therefore, validation must
+keep all subsamples from a physical fruit together. Otherwise,
+the model may indirectly encounter information about a fruit
+during training and validation.
+
+The project also includes a separate exploratory experiment
+using an apple dataset. This experiment investigates whether
+similar modelling approaches can be applied to another fruit
+type, while accounting for limitations in the available
+identifiers.
+
+\section{Dataset and Preprocessing}
+
+\subsection{Guava and Mango Dataset}
+
+The main dataset contains 440 usable subsamples representing
+212 physical fruits.
+
+\begin{table}[H]
+\centering
+\caption{Composition of the main dataset.}
+\begin{tabular}{lrr}
+\toprule
+Fruit type & Subsamples & Physical fruits \\
+\midrule
+Guava & 324 & 159 \\
+Mango & 116 & 53 \\
+\midrule
+Total & 440 & 212 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Each subsample is represented by an averaged spectrum containing
+18 channels. The channels are A, B, C, D, E, F, G, H, R, I, S,
+J, T, U, V, W, K, and L, covering wavelengths from approximately
+410 nm to 940 nm.
+
+The original measurements contain repeated readings within each
+subsample. These readings were averaged to produce one spectral
+observation per subsample. Subsamples belonging to the same
+physical fruit were retained as separate observations because
+different sides of a fruit may have different measured Brix
+values.
+
+\subsection{Reference Correction}
+
+White-reference measurements were used to correct the raw
+spectral intensities. For each sample, the corresponding
+eligible preceding white reference was matched using device,
+channel, and acquisition-time information.
+
+The corrected spectral value was calculated as
+
+\[
+X_{\mathrm{corrected}}
+=
+-\log_{10}\left(
+\frac{I_{\mathrm{sample}}}{I_{\mathrm{white}}}
+\right),
+\]
+
+where $I_{\mathrm{sample}}$ represents the measured sample
+intensity and $I_{\mathrm{white}}$ represents the corresponding
+white-reference intensity.
+
+The latest eligible preceding white reference for the same
+device and channel was used. This approach accounts for
+differences in reference measurements across acquisition
+sessions.
+
+Dark-plus-white correction was also explored, but was not
+selected for the final modelling pipeline because of
+missing-value issues.
+
+\subsection{Apple Dataset}
+
+A separate apple dataset containing 1,750 observations was
+analysed. It includes 18 spectral features and four varieties.
+
+\begin{table}[H]
+\centering
+\caption{Apple dataset composition.}
+\begin{tabular}{lr}
+\toprule
+Variety & Observations \\
+\midrule
+Red Delicious & 1,030 \\
+Gala & 321 \\
+Royal Gala & 228 \\
+Fiji & 171 \\
+\midrule
+Total & 1,750 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+One missing spectral value at the 510 nm channel was imputed
+using the median value of that feature. Duplicate spectral
+observations were retained.
+
+Unlike the main dataset, confirmed physical-fruit identifiers
+were not available for the apple observations. Therefore,
+consecutive groups based on changes in Brix value or variety
+were used as proxy groups for the exploratory train-test split.
+These proxy groups cannot be treated as verified physical
+fruit identities.
+
+\section{Validation Strategy}
+
+\subsection{Guava and Mango}
+
+The main experiments used five-fold GroupKFold cross-validation,
+with physical fruit identity as the grouping variable. This
+ensures that subsamples belonging to the same physical fruit
+are not distributed between training and held-out folds.
+
+For the combined modelling experiment, nested group-based
+validation was used. Five outer folds were used to evaluate
+held-out predictions, while four inner folds were used for
+model selection. The number of PLS components was selected
+using the inner validation procedure.
+
+All preprocessing operations that require fitting were
+performed within the modelling pipeline to avoid using
+held-out information during training.
+
+\subsection{Apple}
+
+The apple experiment used an 80:20 GroupShuffleSplit with
+random state 42. This produced 1,396 training observations
+and 354 test observations.
+
+The proxy grouping produced 74 training groups and 19 test
+groups, with no proxy groups shared between the two sets.
+
+However, seven Brix values in the test set were not represented
+in the training set: 10.6, 10.7, 11.9, 12.6, 14.3, 14.8,
+and 15.5. The split therefore also tests predictions at
+some target values not observed during training.
+
+Because the proxy groups were constructed from changes in
+Brix value or variety rather than confirmed physical-fruit
+identifiers, this evaluation does not guarantee separation
+of all measurements from the same physical fruit.
+
+\section{Modelling Approaches}
+
+\subsection{Variety-Only Baseline}
+
+The variety-only approach predicts Brix using the mean Brix
+value for each variety, calculated using training data only.
+If a variety is not represented in the training data, the
+overall training-set mean is used as a fallback.
+
+This baseline provides a reference for evaluating whether
+spectral information improves prediction beyond variety
+information alone.
+
+\subsection{Fruit-Balanced Baseline}
+
+The fruit-balanced baseline accounts for the fact that some
+physical fruits contribute multiple subsamples.
+
+Within each training fold, the mean Brix value is first
+calculated for each physical fruit within its variety.
+These fruit-level means are then averaged within each variety
+to produce the prediction for that variety.
+
+This approach gives each physical fruit equal influence
+when calculating the variety-level prediction. It is a
+baseline method and is not a weighted PLS model.
+
+\subsection{Spectral-Only PLS Regression}
+
+Partial Least Squares regression was used to model the
+relationship between corrected spectral measurements and
+Brix values.
+
+PLS reduces the spectral predictors into a smaller number
+of latent components while considering their relationship
+with the target variable. The number of components was
+selected using inner group-based cross-validation.
+
+The spectral-only experiment used the 18 corrected spectral
+features and physical fruit identity for grouped validation.
+
+\subsection{Combined Model}
+
+The combined model uses both corrected spectral features
+and fruit variety information.
+
+The spectral features are standardised, while variety
+information is one-hot encoded. The resulting feature
+representation is used with PLS regression.
+
+The combined model therefore evaluates whether including
+both spectral information and variety improves prediction
+compared with the simpler baselines.
+
+\section{Guava and Mango Results}
+
+\subsection{Model Performance}
+
+The following table reports the out-of-fold performance
+of the three baseline and combined approaches.
+
+\begin{table}[H]
+\centering
+\caption{Performance by fruit type using grouped held-out predictions.}
+\begin{tabular}{llrrr}
+\toprule
+Fruit & Model & RMSE & MAE & $R^2$ \\
+\midrule
+Guava & Variety only & 1.6001 & 1.2443 & 0.4775 \\
+Guava & Fruit-balanced & 1.5961 & 1.2409 & 0.4802 \\
+Guava & Combined & 1.5726 & 1.2257 & 0.4954 \\
+\midrule
+Mango & Variety only & 2.6440 & 2.1023 & 0.7343 \\
+Mango & Fruit-balanced & 2.6479 & 2.1063 & 0.7336 \\
+Mango & Combined & 2.5185 & 1.9970 & 0.7590 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The combined model achieved the lowest RMSE and MAE for
+both fruit types. The improvement over the variety-only
+baseline was relatively modest for guava and more noticeable
+for mango.
+
+The results suggest that spectral features provide additional
+predictive information beyond variety alone. However, the
+improvements should be interpreted in the context of the
+limited number of physical fruits available.
+
+\subsection{Spectral-Only PLS Results}
+
+The spectral-only PLS experiment was evaluated separately
+using grouped cross-validation.
+
+\begin{table}[H]
+\centering
+\caption{Spectral-only PLS performance.}
+\begin{tabular}{lrrr}
+\toprule
+Fruit & RMSE & MAE & $R^2$ \\
+\midrule
+Guava & 1.9218 & 1.3982 & 0.2463 \\
+Mango & 2.8614 & 2.3659 & 0.6889 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The selected component counts for the final spectral-only
+models were four for guava and six for mango. The corresponding
+inner cross-validation RMSE values were 1.599 and 2.617,
+respectively.
+
+These inner-CV values are model-selection results and should
+not be interpreted as outer held-out test errors.
+
+\subsection{Pooled Performance}
+
+Across the combined guava and mango predictions, the pooled
+combined model achieved an RMSE of 1.8690, an MAE of 1.4290,
+and an $R^2$ of 0.8806.
+
+The pooled baseline $R^2$ was 0.6368.
+
+The pooled $R^2$ is strongly influenced by the difference
+in Brix distributions between guava and mango. Therefore,
+it should not be interpreted as a direct measure of
+within-fruit-type explanatory performance. The separate
+fruit-type metrics provide a more informative comparison.
+
+\section{Diagnostic Analysis}
+
+Three diagnostic plots were generated from the held-out
+predictions.
+
+\subsection{Actual versus Predicted Brix}
+
+Figure~\ref{fig:actual} compares actual Brix values with
+predicted values.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\linewidth]
+{../plots/actual_vs_predicted.png}
+\caption{Actual versus predicted Brix values.}
+\label{fig:actual}
+\end{figure}
+
+The plot helps assess how closely predictions follow
+measured Brix values. Predictions are compressed towards
+the middle of the observed ranges, indicating that the
+models do not capture the full range equally well.
+
+\subsection{Residuals versus Predicted Brix}
+
+Figure~\ref{fig:residuals} shows residuals against predicted
+Brix values.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\linewidth]
+{../plots/residuals_vs_predicted.png}
+\caption{Residuals versus predicted Brix values.}
+\label{fig:residuals}
+\end{figure}
+
+Residual patterns help identify systematic prediction
+errors and changes in error magnitude across predicted
+values. Residuals are defined as actual Brix minus predicted
+Brix for the guava and mango analysis.
+
+\subsection{Absolute Error by Fruit}
+
+Figure~\ref{fig:absolute} shows the distribution of absolute
+prediction errors by fruit type.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\linewidth]
+{../plots/absolute_error_by_fruit.png}
+\caption{Absolute prediction error by fruit type.}
+\label{fig:absolute}
+\end{figure}
+
+The plot complements the aggregate metrics by showing
+variation in prediction errors across individual held-out
+observations.
+
+\section{Apple Exploratory Experiment}
+
+\subsection{Experimental Setup}
+
+The apple experiment compared PLS regression and Random
+Forest regression using the 18 spectral features.
+
+The dataset contained 1,750 observations. A group-based
+80:20 split was used, resulting in 1,396 training observations
+and 354 held-out observations.
+
+The PLS model used 14 components. The Random Forest model
+was evaluated on the same held-out observations.
+
+\subsection{Overall Performance}
+
+\begin{table}[H]
+\centering
+\caption{Apple held-out performance.}
+\begin{tabular}{lrrr}
+\toprule
+Model & RMSE & MAE & $R^2$ \\
+\midrule
+PLS & 1.4857 & 1.2075 & -0.0471 \\
+Random Forest & 1.4544 & 1.1570 & -0.0034 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Random Forest achieved slightly lower RMSE and MAE than
+PLS on this split. However, both $R^2$ values were close
+to zero and slightly negative. This indicates that neither
+model demonstrated strong explanatory performance on the
+held-out apple observations.
+
+The small difference between the two models should not be
+interpreted as evidence of a reliable generalisation
+advantage for Random Forest.
+
+\subsection{Performance by Variety}
+
+\begin{table}[H]
+\centering
+\caption{Apple performance by variety. Values are RMSE / MAE.}
+\begin{tabular}{lrr}
+\toprule
+Variety & PLS & Random Forest \\
+\midrule
+Fiji ($n=38$) & 1.6207 / 1.5535 & 2.2362 / 2.2228 \\
+Gala ($n=38$) & 0.2732 / 0.2729 & 1.2630 / 0.9681 \\
+Red Delicious ($n=221$) & 1.6370 / 1.3145 & 1.4427 / 1.1339 \\
+Royal Gala ($n=57$) & 1.2320 / 1.1853 & 0.8178 / 0.6623 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Performance varied considerably across varieties. PLS
+performed better on Gala, while Random Forest performed
+better on Red Delicious and Royal Gala. Fiji predictions
+had relatively large errors for both models.
+
+These differences indicate that overall performance can
+hide variation between varieties. The per-variety results
+should also be interpreted cautiously because some
+subgroups contain relatively few observations.
+
+\subsection{Residual Analysis}
+
+For the apple experiment, residuals were defined as
+predicted Brix minus actual Brix.
+
+The analysis showed different error patterns across
+varieties. Both models underpredicted all held-out Fiji
+observations. PLS predictions for Gala were approximately
+balanced around the measured values, while Random Forest
+overpredicted all held-out Gala observations.
+
+For Red Delicious, both models showed a mixture of
+overprediction and underprediction. For Royal Gala, PLS
+overpredicted all held-out observations, while Random
+Forest also showed a tendency towards overprediction.
+
+These patterns suggest that the models do not behave
+uniformly across the four apple varieties.
+
+\subsection{Proxy-Group Bootstrap Uncertainty}
+
+An exploratory bootstrap analysis was performed using
+the 19 held-out proxy groups and 1,000 bootstrap
+replications.
+
+\begin{table}[H]
+\centering
+\caption{Exploratory apple proxy-group bootstrap intervals.}
+\begin{tabular}{lrr}
+\toprule
+Metric & PLS 95\% interval & Random Forest 95\% interval \\
+\midrule
+RMSE & 1.0073--1.9750 & 0.9966--1.8099 \\
+MAE & 0.8314--1.6462 & 0.7701--1.5411 \\
+$R^2$ & -1.9217--0.4152 & -0.7246--0.1875 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These intervals are based on proxy groups rather than
+confirmed physical fruits. They therefore describe
+variation under the constructed grouping procedure and
+must not be interpreted as physical-fruit-level confidence
+intervals.
+
+The wide intervals, particularly for $R^2$, also indicate
+substantial uncertainty in the apple results.
+
+\section{Discussion}
+
+The main guava and mango experiments show that combining
+spectral information with variety information improves
+the reported prediction metrics compared with the
+variety-only baseline.
+
+The improvement is more noticeable for mango than for
+guava. This may reflect differences in the relationship
+between spectral measurements and Brix across fruit types,
+as well as differences in the available sample sizes and
+Brix distributions.
+
+The fruit-balanced baseline provides a useful comparison
+because it reduces the influence of fruits that contribute
+more subsamples. Its performance is close to the
+variety-only baseline, indicating that the baseline
+prediction is not substantially changed by this
+fruit-level balancing procedure.
+
+The separate apple experiment provides an additional
+exploration of multispectral prediction. However, the
+near-zero or negative held-out $R^2$ values show that
+the models did not demonstrate strong generalisation
+on the selected apple split. The proxy-group construction
+also limits the strength of conclusions that can be
+drawn from this experiment.
+
+\section{Limitations and Future Work}
+
+Several limitations should be considered when interpreting
+the results.
+
+\begin{itemize}
+    \item The main guava and mango dataset contains a
+    limited number of physical fruits, particularly for
+    mango and less common varieties.
+
+    \item Multiple subsamples from an individual fruit
+    are retained as separate observations. Although
+    grouped validation prevents the same identified
+    fruit from appearing in both training and held-out
+    folds, the number of independent physical fruits
+    remains limited.
+
+    \item The apple dataset does not contain confirmed
+    physical-fruit identifiers. Its proxy-group split
+    cannot guarantee that all measurements from the
+    same physical fruit are separated.
+
+    \item Several Brix values in the apple test set were
+    absent from the training set, which makes
+    generalisation to unseen target values challenging.
+
+    \item The apple bootstrap intervals are based on
+    proxy groups and should not be interpreted as
+    physical-fruit-level uncertainty estimates.
+
+    \item The diagnostic plots indicate that predictions
+    do not capture the full observed Brix range equally
+    well.
+
+    \item Further testing on independently collected
+    fruits, across more varieties and Brix ranges, is
+    required before practical deployment.
+\end{itemize}
+
+Future work should prioritise collecting additional
+physical fruits with reliable identifiers, investigating
+more robust spectral preprocessing methods, and evaluating
+models on independent datasets. Further comparisons with
+other regression approaches may also help establish
+whether the observed improvements are consistent.
+
+\section{Conclusion}
+
+This project developed a workflow for processing
+multispectral fruit measurements and predicting Brix
+values.
+
+For guava and mango, physical-fruit-grouped validation
+provided a way to evaluate predictions while preventing
+subsamples from the same identified fruit from crossing
+training and held-out folds. The combined model achieved
+the lowest RMSE and MAE among the reported baseline
+approaches for both fruit types.
+
+The separate apple experiment demonstrated the
+challenges of extending the analysis to a dataset without
+confirmed physical-fruit identifiers. Its results remain
+exploratory and do not establish reliable fruit-level
+generalisation.
+
+Overall, the project provides a foundation for further
+research into multispectral fruit-quality prediction.
+Additional independent data and stronger physical-fruit
+identification are necessary to assess the models'
+performance under practical conditions.
+
+\end{document}
